@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: cafe-management-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    healthCheckPath: /state
