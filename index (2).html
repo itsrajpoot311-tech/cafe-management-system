@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Café Management System</title>
+<meta name="claude:search" content="A café order manager that runs in the browser. Browse and sort the food menu, search by ID, place customer orders, then process or cancel them. Pending orders use a queue, cancelled ones a stack and completed ones a linked list. A web port of a C++ data structures project, with a tab that shows the C++ backend source code.">
+<style>
+:root{--bg:#faf7f2;--card:#fff;--tx:#2b2118;--mu:#7a6b5d;--ac:#b4561f;--bd:#e6dccf;--ok:#2f7d4f;--er:#b3261e;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1714;--card:#262019;--tx:#f1e8dd;--mu:#b3a493;--ac:#e8895a;--bd:#3a3128;--ok:#6fcf97;--er:#f2837b}}
+:root[data-theme="dark"]{--bg:#1c1714;--card:#262019;--tx:#f1e8dd;--mu:#b3a493;--ac:#e8895a;--bd:#3a3128;--ok:#6fcf97;--er:#f2837b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:.2em 0}p.s{color:var(--mu);margin:0 0 12px}
+nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}
+button,input,select{font:inherit;color:inherit}
+nav button{border:1px solid var(--bd);background:var(--card);padding:8px 12px;border-radius:999px;white-space:nowrap;cursor:pointer}
+nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+.c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.w{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd)}th{color:var(--mu);font-weight:600;font-size:.85rem}
+.b{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}.b.g{background:transparent;color:var(--tx);border:1px solid var(--bd)}.b.d{background:var(--er)}
+input,select{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px;width:100%}
+.r{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.r>*{flex:1 1 140px}.r .b{flex:0 0 auto}
+label{font-size:.85rem;color:var(--mu);display:block;margin-bottom:3px}
+#m{min-height:1.4em;margin:0 0 10px;font-weight:600}.ok{color:var(--ok)}.er{color:var(--er)}
+.t{font-size:.8rem;color:var(--mu)}.hide{display:none}
+.cn{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;align-items:center}.cn button{border:1px solid var(--bd);background:var(--bg);padding:6px 12px;border-radius:8px;cursor:pointer;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.85rem}.cn button.on{background:var(--ac);color:#fff;border-color:var(--ac)}.cn .sp{flex:1}
+pre.code{margin:0;padding:12px 0;background:var(--bg);border:1px solid var(--bd);border-radius:8px;overflow-x:auto;font:13px/1.5 ui-monospace,Menlo,Consolas,monospace;tab-size:4}
+pre.code .l{display:block;padding:0 12px 0 0;white-space:pre}pre.code .n{display:inline-block;width:3.2em;text-align:right;margin-right:12px;color:var(--mu);user-select:none}
+.k{color:var(--ac);font-weight:600}.s1{color:var(--ok)}.c1{color:var(--mu);font-style:italic}.p1{color:#8a5cc2}
+</style>
+</head>
+<body>
+<main>
+<h1>☕ Café Management System</h1>
+<p class="s">Queue for pending orders · Stack for cancelled · Linked list for completed</p>
+<nav id="nav"></nav>
+<p id="m"></p>
+<section id="menu" class="c"></section>
+<section id="order" class="c hide"></section>
+<section id="pending" class="c hide"></section>
+<section id="done" class="c hide"></section>
+<section id="canc" class="c hide"></section>
+<section id="code" class="c hide"></section>
+</main>
+<script>
+const MAX_ORDERS=50,MAX_ITEMS=10;
+let menu=[[101,"Zinger Burger",450],[102,"Chicken Burger",350],[103,"Pizza Slice",250],[104,"French Fries",200],[105,"Club Sandwich",400],[106,"Chicken Pasta",550],[107,"Shawarma",250],[108,"Cold Coffee",300],[109,"Chocolate Shake",350],[110,"Alfredo Pasta",600]].map(([id,name,price])=>({id,name,price}));
+
+// Circular queue (pending orders)
+class OrderQueue{constructor(){this.data=new Array(MAX_ORDERS);this.front=0;this.rear=-1;this.count=0}
+ enqueue(o){if(this.count===MAX_ORDERS)return false;this.rear=(this.rear+1)%MAX_ORDERS;this.data[this.rear]=o;this.count++;return true}
+ dequeue(){if(!this.count)return null;const o=this.data[this.front];this.front=(this.front+1)%MAX_ORDERS;this.count--;return o}
+ list(){const a=[];let i=this.front;for(let k=0;k<this.count;k++){a.push(this.data[i]);i=(i+1)%MAX_ORDERS}return a}}
+// Stack (cancelled orders)
+class OrderStack{constructor(){this.data=[]}
+ push(o){if(this.data.length===MAX_ORDERS)return false;this.data.push(o);return true}
+ list(){return [...this.data].reverse()}}
+// Singly linked list with tail pointer (completed orders)
+class Node{constructor(d){this.data=d;this.next=null}}
+class LinkedList{constructor(){this.head=null;this.tail=null}
+ add(o){const n=new Node(o);if(!this.head)this.head=this.tail=n;else{this.tail.next=n;this.tail=n}}
+ list(){const a=[];for(let t=this.head;t;t=t.next)a.push(t.data);return a}}
+
+const pending=new OrderQueue(),cancelled=new OrderStack(),completed=new LinkedList();
+let nextId=1001,cart=[],draft={n:"",p:""};
+
+// Recursive bill
+const calculateBill=(items,i=0)=>i===items.length?0:items[i].price*items[i].qty+calculateBill(items,i+1);
+// Linear search
+const searchFood=id=>{for(let i=0;i<menu.length;i++)if(menu[i].id===id)return i;return -1};
+// Bubble sort by price
+function sortMenuByPrice(){for(let i=0;i<menu.length-1;i++)for(let j=0;j<menu.length-i-1;j++)if(menu[j].price>menu[j+1].price)[menu[j],menu[j+1]]=[menu[j+1],menu[j]]}
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const say=(t,ok=true)=>{const m=$("m");m.textContent=t;m.className=ok?"ok":"er"};
+const tabs=[["menu","Menu"],["order","New order"],["pending","Pending"],["done","Completed"],["canc","Cancelled"],["code","Backend code (C++)"]];
+let cur="menu",found=null;
+
+function table(rows,head){return `<div class="w"><table><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr>${rows.join("")}</table></div>`}
+function ordRows(a){return a.map(o=>`<tr><td>${o.orderId}</td><td>${esc(o.name)}<div class="t">${esc(o.phone)}</div></td><td>${o.items.map(i=>`${esc(i.name)} ×${i.qty}`).join(", ")}</td><td>Rs. ${o.total}</td></tr>`)}
+
+function render(){
+ $("nav").innerHTML=tabs.map(([k,l])=>`<button class="${k===cur?"on":""}" onclick="go('${k}')">${l}</button>`).join("");
+ for(const [k] of tabs)$(k).classList.toggle("hide",k!==cur);
+ $("menu").innerHTML=`<div class="r"><div><label>Search by food ID</label><input id="sid" type="number" placeholder="e.g. 107"></div><button class="b" onclick="doSearch()">Search</button><button class="b g" onclick="sortMenuByPrice();found=null;say('Menu sorted by price (bubble sort).');render()">Sort by price</button></div>`+
+  (found===null?"":`<p class="${found>=0?"ok":"er"}">${found>=0?`Found: ${esc(menu[found].name)}, Rs. ${menu[found].price}`:"Food not found!"}</p>`)+
+  table(menu.map(f=>`<tr><td>${f.id}</td><td>${f.name}</td><td>Rs. ${f.price}</td></tr>`),["ID","Food","Price"]);
+ $("order").innerHTML=`<div class="r"><div><label>Customer name</label><input id="cn" placeholder="Name" value="${esc(draft.n)}" oninput="draft.n=this.value"></div><div><label>Phone</label><input id="cp" inputmode="tel" placeholder="03xx-xxxxxxx" value="${esc(draft.p)}" oninput="draft.p=this.value"></div></div><hr style="border:0;border-top:1px solid var(--bd);margin:12px 0">
+  <div class="r"><div><label>Food</label><select id="cf">${menu.map(f=>`<option value="${f.id}">${f.name} (Rs. ${f.price})</option>`).join("")}</select></div><div><label>Quantity</label><input id="cq" type="number" min="1" value="1"></div><button class="b g" onclick="addItem()">Add item</button></div>`+
+  (cart.length?table(cart.map((c,i)=>`<tr><td>${c.name}</td><td>${c.qty}</td><td>Rs. ${c.price*c.qty}</td><td><button class="b g" onclick="cart.splice(${i},1);render()">Remove</button></td></tr>`),["Item","Qty","Amount",""])+`<p><b>Total: Rs. ${calculateBill(cart)}</b> <span class="t">(${cart.length}/${MAX_ITEMS} items)</span></p><button class="b" onclick="place()">Place order</button>`:`<p class="t">No items yet.</p>`);
+ $("pending").innerHTML=`<div class="r"><button class="b" onclick="processNext()">Process next</button><button class="b d" onclick="cancelNext()">Cancel next</button></div>`+(pending.count?table(ordRows(pending.list()),["ID","Customer","Items","Total"]):`<p class="t">No pending orders!</p>`);
+ $("done").innerHTML=completed.head?table(ordRows(completed.list()),["ID","Customer","Items","Total"]):`<p class="t">No completed orders!</p>`;
+ $("canc").innerHTML=cancelled.data.length?table(ordRows(cancelled.list()),["ID","Customer","Items","Total"])+`<p class="t">Most recent first (stack order).</p>`:`<p class="t">No cancelled orders!</p>`;
+}
+function go(k){cur=k;found=null;$("m").textContent="";render();if(k==="code")renderCode()}
+function doSearch(){const v=parseInt($("sid").value,10);if(Number.isNaN(v)){say("Enter a valid numeric ID.",false);return}found=searchFood(v);say("");render()}
+function addItem(){
+ if(cart.length>=MAX_ITEMS){say("Maximum "+MAX_ITEMS+" different items per order.",false);return}
+ const q=parseInt($("cq").value,10),i=searchFood(parseInt($("cf").value,10));
+ if(i<0||!(q>0)){say("Invalid quantity. Try again.",false);return}
+ const f=menu[i],ex=cart.find(c=>c.id===f.id);
+ if(ex)ex.qty+=q;else cart.push({id:f.id,name:f.name,price:f.price,qty:q});
+ say("");render()}
+function place(){
+ const name=$("cn").value.trim(),phone=$("cp").value.trim();
+ if(!name){say("Enter customer name.",false);return}
+ if(!/^[0-9+\-\s]{7,15}$/.test(phone)){say("Enter a valid phone number.",false);return}
+ const o={orderId:nextId,name,phone,items:cart.map(c=>({...c})),total:calculateBill(cart)};
+ if(!pending.enqueue(o)){say("Order queue is full!",false);return}
+ nextId++;cart=[];draft={n:"",p:""};say(`Order placed! ID ${o.orderId}, total Rs. ${o.total}`);cur="pending";render()}
+function processNext(){const o=pending.dequeue();if(!o){say("No pending orders!",false);return}completed.add(o);say(`Order ${o.orderId} processed for ${o.name}.`);render()}
+function cancelNext(){
+ if(!pending.count){say("No pending order to cancel!",false);return}
+ if(cancelled.data.length===MAX_ORDERS){say("Cancelled order stack is full!",false);return}
+ const o=pending.dequeue();cancelled.push(o);say(`Order ${o.orderId} cancelled.`);render()}
+const SRC={"main.cpp": "#include \"cafe.h\"\n\n// Global variables\nFood menuItems[MAX_FOOD];\nint menuCount = 0;\n\nOrderQueue pendingOrders = {{}, 0, -1, 0};\nOrderStack cancelledOrders = {{}, -1};\n\nNode* completedHead = NULL;\n\nint main()\n{\n    initializeMenu();\n\n    int choice;\n\n    do\n    {\n        cout << \"\\n================================\";\n        cout << \"\\n       CAFE MANAGEMENT SYSTEM\";\n        cout << \"\\n================================\";\n\n        cout << \"\\n1. Display Food Menu\";\n        cout << \"\\n2. Search Food\";\n        cout << \"\\n3. Sort Food by Price\";\n        cout << \"\\n4. Place Customer Order\";\n        cout << \"\\n5. Process Next Order\";\n        cout << \"\\n6. Cancel Next Order\";\n        cout << \"\\n7. View Pending Orders\";\n        cout << \"\\n8. View Completed Orders\";\n        cout << \"\\n9. View Cancelled Orders\";\n        cout << \"\\n10. Exit\";\n\n        cout << \"\\n\\nEnter your choice: \";\n        cin >> choice;\n\n        switch(choice)\n        {\n            case 1:\n                displayMenu();\n                break;\n\n            case 2:\n            {\n                int id;\n\n                cout << \"\\nEnter Food ID: \";\n                cin >> id;\n\n                int index = searchFood(id);\n\n                if(index != -1)\n                {\n                    cout << \"\\nFood Found!\";\n                    cout << \"\\nName: \" << menuItems[index].name;\n                    cout << \"\\nPrice: Rs. \" << menuItems[index].price;\n                }\n                else\n                {\n                    cout << \"\\nFood not found!\";\n                }\n\n                break;\n            }\n\n            case 3:\n                sortMenuByPrice();\n                displayMenu();\n                break;\n\n            case 4:\n                placeOrder();\n                break;\n\n            case 5:\n                processNextOrder();\n                break;\n\n            case 6:\n                cancelNextOrder();\n                break;\n\n            case 7:\n                displayPendingOrders();\n                break;\n\n            case 8:\n                displayCompletedOrders();\n                break;\n\n            case 9:\n                displayCancelledOrders();\n                break;\n\n            case 10:\n                cout << \"\\nThank you for visiting!\";\n                break;\n\n            default:\n                cout << \"\\nInvalid choice!\";\n        }\n\n    } while(choice != 10);\n\n    return 0;\n}\n", "cafe.h": "#ifndef CAFE_H\n#define CAFE_H\n\n#include <iostream>\n#include <string>\nusing namespace std;\n\nconst int MAX_FOOD = 10;\nconst int MAX_ORDERS = 50;\nconst int MAX_ITEMS = 10;\n\n// Food structure\nstruct Food\n{\n    int id;\n    string name;\n    float price;\n};\n\n// Customer order structure\nstruct Order\n{\n    int orderId;\n    string customerName;\n    string phone;\n\n    int itemCount;\n    int foodIds[MAX_ITEMS];\n    string foodNames[MAX_ITEMS];\n    float prices[MAX_ITEMS];\n    int quantities[MAX_ITEMS];\n\n    float total;\n};\n\n// Queue\nstruct OrderQueue\n{\n    Order data[MAX_ORDERS];\n    int front;\n    int rear;\n    int count;\n};\n\n// Stack\nstruct OrderStack\n{\n    Order data[MAX_ORDERS];\n    int top;\n};\n\n// Linked list node\nstruct Node\n{\n    Order data;\n    Node* next;\n};\n\n// Global variables\nextern Food menuItems[MAX_FOOD];\nextern int menuCount;\n\nextern OrderQueue pendingOrders;\nextern OrderStack cancelledOrders;\nextern Node* completedHead;\n\n// Menu functions\nvoid initializeMenu();\nvoid displayMenu();\nint searchFood(int id);\nvoid sortMenuByPrice();\n\n// Order functions\nvoid placeOrder();\nvoid processNextOrder();\nvoid cancelNextOrder();\nvoid displayPendingOrders();\nvoid displayCompletedOrders();\nvoid displayCancelledOrders();\n\n// DSA functions\nfloat calculateBill(Order order, int index);\nbool enqueue(Order order);\nbool dequeue(Order &order);\nbool pushCancelled(Order order);\nvoid addCompletedOrder(Order order);\n\n#endif\n", "menu.cpp": "#include \"cafe.h\"\n\n// Initialize 10 food items\nvoid initializeMenu()\n{\n    menuCount = 10;\n\n    menuItems[0] = {101, \"Zinger Burger\", 450};\n    menuItems[1] = {102, \"Chicken Burger\", 350};\n    menuItems[2] = {103, \"Pizza Slice\", 250};\n    menuItems[3] = {104, \"French Fries\", 200};\n    menuItems[4] = {105, \"Club Sandwich\", 400};\n    menuItems[5] = {106, \"Chicken Pasta\", 550};\n    menuItems[6] = {107, \"Shawarma\", 250};\n    menuItems[7] = {108, \"Cold Coffee\", 300};\n    menuItems[8] = {109, \"Chocolate Shake\", 350};\n    menuItems[9] = {110, \"Alfredo Pasta\", 600};\n}\n\n// Display food menu\nvoid displayMenu()\n{\n    cout << \"\\n========== FOOD MENU ==========\\n\";\n\n    cout << \"\\nID\\tFood Name\\t\\tPrice\\n\";\n\n    for(int i = 0; i < menuCount; i++)\n    {\n        cout << menuItems[i].id << \"\\t\"\n             << menuItems[i].name << \"\\t\\t\"\n             << menuItems[i].price << endl;\n    }\n}\n\n// Linear Search\nint searchFood(int id)\n{\n    for(int i = 0; i < menuCount; i++)\n    {\n        if(menuItems[i].id == id)\n        {\n            return i;\n        }\n    }\n\n    return -1;\n}\n\n// Bubble Sort\nvoid sortMenuByPrice()\n{\n    for(int i = 0; i < menuCount - 1; i++)\n    {\n        for(int j = 0; j < menuCount - i - 1; j++)\n        {\n            if(menuItems[j].price > menuItems[j + 1].price)\n            {\n                Food temp = menuItems[j];\n\n                menuItems[j] = menuItems[j + 1];\n\n                menuItems[j + 1] = temp;\n            }\n        }\n    }\n\n    cout << \"\\nFood menu sorted by price!\";\n}\n", "orders.cpp": "#include \"cafe.h\"\n#include <fstream>\n\n// Recursive bill calculation\nfloat calculateBill(Order order, int index)\n{\n    if(index == order.itemCount)\n    {\n        return 0;\n    }\n\n    return (order.prices[index] * order.quantities[index])\n           + calculateBill(order, index + 1);\n}\n\n// Queue insertion\nbool enqueue(Order order)\n{\n    if(pendingOrders.count == MAX_ORDERS)\n    {\n        cout << \"\\nOrder queue is full!\";\n        return false;\n    }\n\n    pendingOrders.rear =\n        (pendingOrders.rear + 1) % MAX_ORDERS;\n\n    pendingOrders.data[pendingOrders.rear] = order;\n\n    pendingOrders.count++;\n\n    return true;\n}\n\n// Queue deletion\nbool dequeue(Order &order)\n{\n    if(pendingOrders.count == 0)\n    {\n        return false;\n    }\n\n    order = pendingOrders.data[pendingOrders.front];\n\n    pendingOrders.front =\n        (pendingOrders.front + 1) % MAX_ORDERS;\n\n    pendingOrders.count--;\n\n    return true;\n}\n\n// Stack insertion\nbool pushCancelled(Order order)\n{\n    if(cancelledOrders.top == MAX_ORDERS - 1)\n    {\n        cout << \"\\nCancelled order stack is full!\";\n        return false;\n    }\n\n    cancelledOrders.top++;\n\n    cancelledOrders.data[cancelledOrders.top] = order;\n\n    return true;\n}\n\n// Linked List insertion\nvoid addCompletedOrder(Order order)\n{\n    Node* newNode = new Node;\n\n    newNode->data = order;\n    newNode->next = NULL;\n\n    if(completedHead == NULL)\n    {\n        completedHead = newNode;\n    }\n    else\n    {\n        Node* temp = completedHead;\n\n        while(temp->next != NULL)\n        {\n            temp = temp->next;\n        }\n\n        temp->next = newNode;\n    }\n}\n\n// Place customer order\nvoid placeOrder()\n{\n    Order newOrder;\n\n    static int nextOrderId = 1001;\n\n    newOrder.orderId = nextOrderId++;\n\n    cout << \"\\nEnter Customer Name: \";\n    cin >> ws;\n    getline(cin, newOrder.customerName);\n\n    cout << \"Enter Phone Number: \";\n    getline(cin, newOrder.phone);\n\n    displayMenu();\n\n    cout << \"\\nHow many different food items? \";\n    cin >> newOrder.itemCount;\n\n    if(cin.fail() || newOrder.itemCount < 1 ||\n       newOrder.itemCount > MAX_ITEMS)\n    {\n        cin.clear();\n        cin.ignore(10000, '\\n');\n\n        cout << \"\\nInvalid number of items!\";\n        return;\n    }\n\n    for(int i = 0; i < newOrder.itemCount; i++)\n    {\n        int id;\n        int quantity;\n\n        cout << \"\\nEnter Food ID: \";\n        cin >> id;\n\n        int index = searchFood(id);\n\n        if(index == -1)\n        {\n            cout << \"Invalid Food ID. Try again.\\n\";\n            i--;\n            continue;\n        }\n\n        cout << \"Enter Quantity: \";\n        cin >> quantity;\n\n        if(cin.fail() || quantity <= 0)\n        {\n            cin.clear();\n            cin.ignore(10000, '\\n');\n\n            cout << \"Invalid quantity. Try again.\\n\";\n            i--;\n            continue;\n        }\n\n        newOrder.foodIds[i] = menuItems[index].id;\n        newOrder.foodNames[i] = menuItems[index].name;\n        newOrder.prices[i] = menuItems[index].price;\n        newOrder.quantities[i] = quantity;\n    }\n\n    newOrder.total = calculateBill(newOrder, 0);\n\n    if(enqueue(newOrder))\n    {\n        cout << \"\\nOrder placed successfully!\";\n        cout << \"\\nOrder ID: \" << newOrder.orderId;\n        cout << \"\\nTotal Bill: Rs. \" << newOrder.total;\n    }\n}\n\n// Process next order\nvoid processNextOrder()\n{\n    Order order;\n\n    if(!dequeue(order))\n    {\n        cout << \"\\nNo pending orders!\";\n        return;\n    }\n\n    cout << \"\\nOrder processed successfully!\";\n    cout << \"\\nCustomer: \" << order.customerName;\n    cout << \"\\nOrder ID: \" << order.orderId;\n    cout << \"\\nTotal: Rs. \" << order.total;\n\n    addCompletedOrder(order);\n\n    ofstream file(\"orders.txt\", ios::app);\n\n    if(file.is_open())\n    {\n        file << \"Order ID: \" << order.orderId\n             << \" | Customer: \" << order.customerName\n             << \" | Total: Rs. \" << order.total\n             << endl;\n\n        file.close();\n    }\n}\n\n// Cancel next pending order\nvoid cancelNextOrder()\n{\n    Order order;\n\n    if(pendingOrders.count == 0)\n    {\n        cout << \"\\nNo pending order to cancel!\";\n        return;\n    }\n\n    if(cancelledOrders.top == MAX_ORDERS - 1)\n    {\n        cout << \"\\nCancelled order stack is full!\";\n        return;\n    }\n\n    dequeue(order);\n\n    pushCancelled(order);\n\n    cout << \"\\nOrder cancelled successfully!\";\n    cout << \"\\nCustomer: \" << order.customerName;\n    cout << \"\\nOrder ID: \" << order.orderId;\n}\n\n// Display pending orders\nvoid displayPendingOrders()\n{\n    if(pendingOrders.count == 0)\n    {\n        cout << \"\\nNo pending orders!\";\n        return;\n    }\n\n    cout << \"\\n========== PENDING ORDERS ==========\\n\";\n\n    int index = pendingOrders.front;\n\n    for(int i = 0; i < pendingOrders.count; i++)\n    {\n        cout << \"\\nOrder ID: \"\n             << pendingOrders.data[index].orderId;\n\n        cout << \"\\nCustomer: \"\n             << pendingOrders.data[index].customerName;\n\n        cout << \"\\nTotal: Rs. \"\n             << pendingOrders.data[index].total;\n\n        cout << \"\\n-----------------------\";\n\n        index = (index + 1) % MAX_ORDERS;\n    }\n}\n\n// Display completed orders\nvoid displayCompletedOrders()\n{\n    if(completedHead == NULL)\n    {\n        cout << \"\\nNo completed orders!\";\n        return;\n    }\n\n    cout << \"\\n========== COMPLETED ORDERS ==========\\n\";\n\n    Node* temp = completedHead;\n\n    while(temp != NULL)\n    {\n        cout << \"\\nOrder ID: \" << temp->data.orderId;\n\n        cout << \"\\nCustomer: \"\n             << temp->data.customerName;\n\n        cout << \"\\nTotal: Rs. \"\n             << temp->data.total;\n\n        cout << \"\\n-----------------------\";\n\n        temp = temp->next;\n    }\n}\n\n// Display cancelled orders\nvoid displayCancelledOrders()\n{\n    if(cancelledOrders.top == -1)\n    {\n        cout << \"\\nNo cancelled orders!\";\n        return;\n    }\n\n    cout << \"\\n========== CANCELLED ORDERS ==========\\n\";\n\n    for(int i = cancelledOrders.top; i >= 0; i--)\n    {\n        cout << \"\\nOrder ID: \"\n             << cancelledOrders.data[i].orderId;\n\n        cout << \"\\nCustomer: \"\n             << cancelledOrders.data[i].customerName;\n\n        cout << \"\\n-----------------------\";\n    }\n}\n"};
+let codeFile="main.cpp";
+const KW=/^(?:int|float|bool|void|struct|const|extern|string|char|if|else|for|while|do|switch|case|break|continue|return|new|static|class|public|private|using|namespace|true|false|NULL|default|ios|ofstream|cin|cout|endl|ws|getline)$/;
+function hl(line){
+ const re=/(\/\/.*$)|("(?:[^"\\]|\\.)*")|(#\w+)|(\b[A-Za-z_]\w*\b)|(\d+\.?\d*)|(.)/g;let out="",m;
+ while((m=re.exec(line))){
+  if(m[1])out+=`<span class="c1">${esc(m[1])}</span>`;
+  else if(m[2])out+=`<span class="s1">${esc(m[2])}</span>`;
+  else if(m[3])out+=`<span class="p1">${esc(m[3])}</span>`;
+  else if(m[4])out+=KW.test(m[4])?`<span class="k">${m[4]}</span>`:esc(m[4]);
+  else out+=esc(m[0]);}
+ return out}
+function renderCode(){
+ const t=SRC[codeFile],lines=t.split("\n");if(lines[lines.length-1]==="")lines.pop();
+ $("code").innerHTML=`<p class="t" style="margin-top:0">Backend source: C++ console program (Code::Blocks project). Pending = circular queue, Cancelled = stack, Completed = linked list, bill = recursion, search = linear, sort = bubble.</p>
+ <div class="cn">${Object.keys(SRC).map(f=>`<button class="${f===codeFile?"on":""}" onclick="codeFile='${f}';renderCode()">${f}</button>`).join("")}<span class="sp"></span><span class="t">${lines.length} lines</span><button onclick="copyCode()">Copy</button></div>
+ <pre class="code">${lines.map((l,i)=>`<span class="l"><span class="n">${i+1}</span>${hl(l)}</span>`).join("")}</pre>`}
+function copyCode(){const t=SRC[codeFile];(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>say("Copied "+codeFile)).catch(()=>{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");say("Copied "+codeFile)}catch(e){say("Copy failed",false)}a.remove()})}
+render();
+</script>
+</body>
+</html>
