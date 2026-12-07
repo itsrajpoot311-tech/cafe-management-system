@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Café Management System</title>
+<style>
+:root{--bg:#faf7f2;--card:#fff;--tx:#2b2118;--mu:#7a6b5d;--ac:#b4561f;--bd:#e6dccf;--ok:#2f7d4f;--er:#b3261e;box-sizing:border-box}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}main{max-width:760px;margin:0 auto;padding:16px}h1{font-size:1.4rem;margin:.2em 0}p.s{color:var(--mu);margin:0 0 12px}nav{display:flex;gap:6px;overflow-x:auto;margin-bottom:12px}button,input,select{font:inherit;color:inherit}nav button{border:1px solid var(--bd);background:var(--card);padding:8px 12px;border-radius:999px;white-space:nowrap;cursor:pointer}nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}.c{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}.w{overflow-x:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--bd)}th{color:var(--mu);font-weight:600;font-size:.85rem}.b{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}.b.g{background:transparent;color:var(--tx);border:1px solid var(--bd)}.b.d{background:var(--er)}input,select{background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px;width:100%}.r{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.r>*{flex:1 1 140px}.r .b{flex:0 0 auto}label{font-size:.85rem;color:var(--mu);display:block;margin-bottom:3px}#m{min-height:1.4em;margin:0 0 10px;font-weight:600}.ok{color:var(--ok)}.er{color:var(--er)}.t{font-size:.8rem;color:var(--mu)}.hide{display:none}.connection{font-size:.8rem;padding:7px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--bd);margin:8px 0 12px}.connection.ok{color:var(--ok)}.connection.bad{color:var(--er)}button:disabled{opacity:.5;cursor:not-allowed}
+</style>
+</head>
+<body><main>
+<h1>☕ Café Management System</h1><p class="s">Queue for pending orders · Stack for cancelled · Linked list for completed</p><p class="connection bad">Public dashboard: anyone with this link can view and change orders. Do not store private customer information here.</p>
+<section id="app"><nav id="nav"></nav><p id="connection" class="connection">Connecting to Supabase…</p><p id="m"></p><section id="menu" class="c"></section><section id="order" class="c hide"></section><section id="pending" class="c hide"></section><section id="done" class="c hide"></section><section id="canc" class="c hide"></section></section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+"use strict";
+// Replace only the publishable key below. Never put a Supabase secret key in this file.
+const SUPABASE_URL = "https://owheicmedbewguzpcjmo.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ggpacRDyhlG_daRKt79lkA_ZI0V8D9I";
+const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const MAX_ITEMS=10;
+let state={menu:[],pending:[],completed:[],cancelled:[]},cur="menu",found=null,cart=[],draft={n:"",p:""},busy=false;
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const say=(t,ok=true)=>{const m=$("m");m.textContent=t;m.className=ok?"ok":"er"};
+const tabs=[["menu","Menu"],["order","New order"],["pending","Pending"],["done","Completed"],["canc","Cancelled"]];
+function setConnection(ok,msg){const el=$("connection");el.textContent=msg;el.className="connection "+(ok?"ok":"bad")}
+async function loadState(){
+ const menuRes=await client.from("menu_items").select("id,name,price").order("id");if(menuRes.error)throw menuRes.error;
+ const orderRes=await client.from("orders").select("id,customer_name,phone,total,status,created_at,order_items(food_id,food_name,price,quantity)").order("created_at",{ascending:true});if(orderRes.error)throw orderRes.error;
+ state.menu=menuRes.data||[];state.pending=[];state.completed=[];state.cancelled=[];
+ for(const o of (orderRes.data||[])){const item={orderId:o.id,name:o.customer_name,phone:o.phone,total:Number(o.total),items:(o.order_items||[]).map(i=>({id:i.food_id,name:i.food_name,price:Number(i.price),qty:i.quantity}))};if(o.status==="pending")state.pending.push(item);else if(o.status==="completed")state.completed.push(item);else if(o.status==="cancelled")state.cancelled.unshift(item)}
+}
+async function refresh(){try{await loadState();setConnection(true,"Supabase connected · Database synced");render()}catch(e){setConnection(false,"Supabase error · "+e.message);say("Could not load cafe data. Check SQL tables, policies and API key.",false);render()}}
+function table(rows,head){return '<div class="w"><table><tr>'+head.map(h=>'<th>'+h+'</th>').join("")+'</tr>'+rows.join("")+'</table></div>'}
+function ordRows(a){return a.map(o=>'<tr><td>'+o.orderId+'</td><td>'+esc(o.name)+'<div class="t">'+esc(o.phone)+'</div></td><td>'+(o.items||[]).map(i=>esc(i.name)+' ×'+i.qty).join(", ")+'</td><td>Rs. '+o.total+'</td></tr>')}
+function render(){
+ 
+ $("nav").innerHTML=tabs.map(([k,l])=>'<button class="'+(k===cur?"on":"")+'" onclick="go(\''+k+'\')">'+l+'</button>').join("");
+ for(const [k] of tabs)$(k).classList.toggle("hide",k!==cur);
+ $("menu").innerHTML='<div class="r"><div><label>Search by food ID</label><input id="sid" type="number" placeholder="e.g. 107"></div><button class="b" onclick="doSearch()">Search</button><button class="b g" onclick="sortMenuByPrice()">Sort by price</button></div>'+(found===null?"":'<p class="'+(found>=0?"ok":"er")+'">'+(found>=0?'Found: '+esc(state.menu[found].name)+', Rs. '+state.menu[found].price:"Food not found!")+'</p>')+table(state.menu.map(f=>'<tr><td>'+f.id+'</td><td>'+esc(f.name)+'</td><td>Rs. '+f.price+'</td></tr>'),["ID","Food","Price"]);
+ $("order").innerHTML='<div class="r"><div><label>Customer name</label><input id="cn" placeholder="Name" value="'+esc(draft.n)+'" oninput="draft.n=this.value"></div><div><label>Phone</label><input id="cp" inputmode="tel" placeholder="03xx-xxxxxxx" value="'+esc(draft.p)+'" oninput="draft.p=this.value"></div></div><hr style="border:0;border-top:1px solid var(--bd);margin:12px 0"><div class="r"><div><label>Food</label><select id="cf">'+state.menu.map(f=>'<option value="'+f.id+'">'+esc(f.name)+' (Rs. '+f.price+')</option>').join("")+'</select></div><div><label>Quantity</label><input id="cq" type="number" min="1" value="1"></div><button class="b g" onclick="addItem()">Add item</button></div>'+(cart.length?table(cart.map((c,i)=>'<tr><td>'+esc(c.name)+'</td><td>'+c.qty+'</td><td>Rs. '+c.price*c.qty+'</td><td><button class="b g" onclick="cart.splice('+i+',1);render()">Remove</button></td></tr>'),["Item","Qty","Amount",""])+'<p><b>Total: Rs. '+cart.reduce((s,c)=>s+c.price*c.qty,0)+'</b></p><button class="b" onclick="place()" '+(busy?"disabled":"")+'>Place order</button>':'<p class="t">No items yet.</p>');
+ $("pending").innerHTML='<div class="r"><button class="b" onclick="processNext()" '+(busy?"disabled":"")+'>Process next</button><button class="b d" onclick="cancelNext()" '+(busy?"disabled":"")+'>Cancel next</button></div>'+(state.pending.length?table(ordRows(state.pending),["ID","Customer","Items","Total"]):'<p class="t">No pending orders!</p>');
+ $("done").innerHTML=state.completed.length?table(ordRows(state.completed),["ID","Customer","Items","Total"]):'<p class="t">No completed orders!</p>';
+ $("canc").innerHTML=state.cancelled.length?table(ordRows(state.cancelled),["ID","Customer","Items","Total"]):'<p class="t">No cancelled orders!</p>';
+}
+function go(k){cur=k;found=null;$("m").textContent="";render()}
+async function runAction(fn){if(busy)return;busy=true;render();try{const msg=await fn();await refresh();if(msg)say(msg)}catch(e){say(e.message||"Request failed.",false);setConnection(false,"Supabase error · "+(e.message||"Request failed"))}finally{busy=false;render()}}
+async function doSearch(){const v=parseInt($("sid").value,10);if(Number.isNaN(v)){say("Enter a valid numeric ID.",false);return}found=state.menu.findIndex(x=>x.id===v);say(found>=0?"Food found.":"Food not found!",found>=0);render()}
+function sortMenuByPrice(){state.menu.sort((a,b)=>Number(a.price)-Number(b.price));found=null;render();say("Menu sorted by price.")}
+function addItem(){if(cart.length>=MAX_ITEMS){say("Maximum "+MAX_ITEMS+" different items per order.",false);return}const q=parseInt($("cq").value,10),id=parseInt($("cf").value,10),f=state.menu.find(x=>x.id===id);if(!f||!(q>0)){say("Invalid quantity. Try again.",false);return}const ex=cart.find(c=>c.id===f.id);if(ex)ex.qty+=q;else cart.push({id:f.id,name:f.name,price:Number(f.price),qty:q});say("");render()}
+async function place(){draft.n=$("cn").value.trim();draft.p=$("cp").value.trim();if(!draft.n){say("Enter customer name.",false);return}if(!/^[0-9+\-\s]{7,15}$/.test(draft.p)){say("Enter a valid phone number.",false);return}if(!cart.length){say("Add at least one item.",false);return}const items=cart.map(c=>({id:c.id,qty:c.qty}));await runAction(async()=>{const {data,error}=await client.rpc("create_cafe_order",{p_customer_name:draft.n,p_phone:draft.p,p_items:items});if(error)throw error;cart=[];draft={n:"",p:""};cur="pending";return "Order placed! ID "+data})}
+async function processNext(){await runAction(async()=>{const {data,error}=await client.rpc("process_next_order");if(error)throw error;return "Order "+data+" processed."})}
+async function cancelNext(){await runAction(async()=>{const {data,error}=await client.rpc("cancel_next_order");if(error)throw error;return "Order "+data+" cancelled."})}
+// Public dashboard mode: no sign-in. Database permissions control access.
+refresh();
+</script></body></html>
