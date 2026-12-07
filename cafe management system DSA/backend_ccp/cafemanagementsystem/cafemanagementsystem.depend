@@ -1,0 +1,15 @@
+# depslib dependency file v1.0
+1796064870 source:c:\users\administrator\desktop\cafe management system dsa\backend_ccp\cafemanagementsystem\main.cpp
+	"cafe.h"
+
+1796064900 c:\users\administrator\desktop\cafe management system dsa\backend_ccp\cafemanagementsystem\cafe.h
+	<iostream>
+	<string>
+
+1796064877 source:c:\users\administrator\desktop\cafe management system dsa\backend_ccp\cafemanagementsystem\menu.cpp
+	"cafe.h"
+
+1796064855 source:c:\users\administrator\desktop\cafe management system dsa\backend_ccp\cafemanagementsystem\orders.cpp
+	"cafe.h"
+	<fstream>
+
