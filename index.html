@@ -134,8 +134,20 @@ function renderCode(){
  <pre class="code">${lines.map((l,i)=>`<span class="l"><span class="n">${i+1}</span>${hl(l)}</span>`).join("")}</pre>`}
 function copyCode(){const t=SRC[codeFile];(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>say("Copied "+codeFile)).catch(()=>{const a=document.createElement("textarea");a.value=t;document.body.appendChild(a);a.select();try{document.execCommand("copy");say("Copied "+codeFile)}catch(e){say("Copy failed",false)}a.remove()})}
 
-const API=(new URLSearchParams(location.search).get("api")||"").replace(/\/+$/,"");
-async function call(p){const r=await fetch(API+p);const j=await r.json();if(!r.ok||j.error)throw new Error(j.error||"Server error");return j}
+const API=(new URLSearchParams(location.search).get("api")||"https://cafe-management-api.onrender.com").replace(/\/+$/,"");
+async function call(p){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ try{
+  const r=await fetch(API+p,{method:"GET",headers:{Accept:"application/json"},signal:controller.signal,cache:"no-store"});
+  const j=await r.json();
+  if(!r.ok||j.error)throw new Error(j.error||"Server error ("+r.status+")");
+  return j;
+ }catch(e){
+  if(e.name==="AbortError")throw new Error("Backend timeout. Check whether the C++ API service is running.");
+  if(location.protocol==="https:"&&API.startsWith("http://"))throw new Error("HTTPS frontend cannot call an HTTP backend. Deploy the API with HTTPS.");
+  throw new Error("Backend connection failed: "+(e.message||"Check API URL and CORS."));
+ }finally{clearTimeout(timer)}
+}
 function applyState(s){menu=s.menu;pending={count:s.pending.length,list:()=>s.pending};completed={head:s.completed.length>0,list:()=>s.completed};cancelled={data:s.cancelled,list:()=>s.cancelled}}
 async function act(p){try{const j=await call(p);applyState(j.state);if(j.message)say(j.message);render();return true}catch(e){say(e.message,false);return false}}
 function useBackend(){
@@ -148,7 +160,8 @@ function useBackend(){
   if(!/^[0-9+\-\s]{7,15}$/.test(phone)){say("Enter a valid phone number.",false);return}
   if(await act("/order?name="+encodeURIComponent(name)+"&phone="+encodeURIComponent(phone)+"&items="+cart.map(c=>c.id+":"+c.qty).join(","))){cart=[];draft={n:"",p:""};cur="pending";render()}};
  document.querySelector("p.s").textContent="Connected to C++ backend: "+API+" · Queue / Stack / Linked list run in C++"}
-if(API)call("/state").then(j=>{applyState(j.state);useBackend();render()}).catch(()=>say("C++ backend se connect nahi hua ("+API+"). Browser mode chal raha hai.",false));
+if(API)call("/state").then(j=>{applyState(j.state);useBackend();render();say("C++ backend connected successfully.",true)}).catch(e=>say(e.message,false));
+else say("Backend URL missing. Open this site with ?api=https://YOUR-BACKEND-URL",false);
 render();
 </script>
 </body>
